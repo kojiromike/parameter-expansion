@@ -121,7 +121,9 @@ def expand_tokens(s, env, strict=False):
 
 def tokenize(s):
     """Yield token strings lexed from the shell string s."""
-    shl = shlex(s, posix=True)
+    # posix=False preserves quoting characters (e.g. 'testing string')
+    # inside ${...}, matching bash, instead of stripping them.
+    shl = shlex(s, posix=False)
     shl.commenters = ""
     shl.whitespace = ""
     for grouped, group in groupby(shl, key=is_whitespace):
@@ -291,12 +293,15 @@ def follow_brace(shl, env, strict=False):
         elif modifier == ":":
             modifier = next(shl)
             if modifier == "-":
-                word = next(shl)
+                # The word runs to the closing brace and may contain
+                # spaces (e.g. ${FOO:-testing string}); consume all of
+                # the remaining tokens, not just the first one.
+                word = "".join(shl)
                 if param_set_and_not_null:
                     return subst
                 return word
             elif modifier == "=":
-                word = next(shl)
+                word = "".join(shl)
                 if param_set_and_not_null:
                     return subst
                 env[param] = word
@@ -304,10 +309,12 @@ def follow_brace(shl, env, strict=False):
             elif modifier == "?":
                 if param_set_and_not_null:
                     return subst
-                raise ParameterExpansionNullError(shl)
+                raise ParameterExpansionNullError(
+                    "".join(shl) or "parameter '$parameter' not found"
+                )
             elif modifier == "+":
                 if param_set_and_not_null:
-                    return next(shl)
+                    return "".join(shl)
                 return subst  # ""
             elif modifier.isdigit() or modifier == ":":
 
@@ -410,12 +417,12 @@ def follow_brace(shl, env, strict=False):
 
         else:
             if modifier == "-":
-                word = next(shl)
+                word = "".join(shl)
                 if param_unset:
                     return word
                 return subst  # may be ""
             elif modifier == "=":
-                word = next(shl)
+                word = "".join(shl)
                 if param_unset:
                     env[param] = word
                     return word
@@ -426,7 +433,7 @@ def follow_brace(shl, env, strict=False):
                     raise ParameterExpansionNullError(msg)
                 return subst  # may be ""
             elif modifier == "+":
-                word = next(shl)
+                word = "".join(shl)
                 if param_unset:
                     return subst  # ""
                 return word
