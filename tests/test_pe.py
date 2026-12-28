@@ -567,6 +567,51 @@ def test_expand_simple_expands_longest_param_name_first():
     assert expanded_var == "bar"
 
 
+def test_expand_default_with_spaces_unset():
+    # Regression for #39: the word after :- must not be truncated at the
+    # first space.
+    assert pex.expand("-${FOO:-testing string}-", env={}) == "-testing string-"
+
+
+def test_expand_default_with_spaces_set_but_null():
+    assert pex.expand("-${FOO:-testing string}-", env={"FOO": ""}) == "-testing string-"
+
+
+def test_expand_default_with_spaces_set():
+    assert pex.expand("-${FOO:-testing string}-", env={"FOO": "set"}) == "-set-"
+
+
+def test_expand_default_without_colon_with_spaces_unset():
+    assert pex.expand("-${FOO-testing string}-", env={}) == "-testing string-"
+
+
+def test_expand_default_without_colon_with_spaces_set_but_null():
+    assert pex.expand("-${FOO-testing string}-", env={"FOO": ""}) == "--"
+
+
+def test_expand_alternate_with_spaces_set():
+    assert pex.expand("-${FOO:+testing string}-", env={"FOO": "set"}) == "-testing string-"
+
+
+def test_expand_alternate_with_spaces_unset():
+    assert pex.expand("-${FOO:+testing string}-", env={}) == "--"
+
+
+def test_expand_assign_with_spaces_unset():
+    env = {}
+    assert pex.expand("-${FOO:=testing string}-", env=env) == "-testing string-"
+    assert env["FOO"] == "testing string"
+
+
+def test_expand_default_with_single_quoted_spaces():
+    # Regression for #39: bash preserves quotes inside ${...}.
+    assert pex.expand("-${FOO:-'testing string'}-", env={}) == "-'testing string'-"
+
+
+def test_expand_default_with_multiple_spaces():
+    assert pex.expand("-${FOO:-hello world foo}-", env={}) == "-hello world foo-"
+
+
 def test_tokenize_preserves_spaces():
     s = " - $parameter/$aa/${bb}   - \t- \n ${parameter/ aa /   - zz }- "
     tokens = list(parameter_expansion.pe.tokenize(s))
